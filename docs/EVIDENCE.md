@@ -13,7 +13,9 @@ Do not commit tokens, subscription/tenant IDs, user object IDs, account names, r
 | Initial image build | 2026-12-20 | Build known-good bootstrap | FAIL — Unable to find Dockerfile (exit 1); corrected working directory, build and push succeeded (exit 0) | Private devops-acr-bootstrap-build.log and retry log |
 | Container App deployment | 2026-12-20 | Successful | PASS — 2 added, 0 changed, 0 destroyed, exit 0 | Private devops-app-apply.log |
 | Live HTTPS health and version | 2026-12-20 | HTTP 200, status ok and version bootstrap | PASS — both HTTP 200; root rendered in browser with status ok, platform container, release bootstrap | Private devops-bootstrap-smoke.log |
-| Failure/recovery test | | As documented | Pending | |
+| Live Azure Monitor request metric | 2026-12-20 | Non-zero HTTP request metrics | PASS — 7 requests in 12:50 UTC one-minute interval; provisioning Succeeded, latest ready revision present, insecure ingress false, maximum replicas 2 | Private devops-monitor-metrics.log |
+| First automated CD | 2026-12-20 | Successful OIDC exchange and deployment | FAIL — AADSTS700213, exact federated subject mismatch; app unchanged | [Deploy run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50627321105) |
+| Automated rollback | | As documented | Pending | |
 | Cleanup | | Lab resources removed | Pending | |
 
 Add sanitized screenshots and short commands, record problems honestly, and include your troubleshooting decisions.
@@ -67,3 +69,16 @@ HTTP 200
 ```
 
 The first manual GitHub release [run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50627321105) was requested from main after verification of the known-good baseline. Its conclusion must be checked separately.
+
+## Incident 04: immutable GitHub OIDC subject mismatch
+
+[Deploy run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50627321105) failed at `azure/login@v2` with AADSTS700213 (no matching federated identity record); npm tests succeeded first. The actual subject included immutable owner and repo numeric IDs, whereas we initially configured the legacy name-only subject. No image was published or app revision changed by that run. [GitHub documentation](https://docs.github.com/en/actions/reference/security/oidc) explains that repositories created after July 15, 2026 use immutable default subject claims.
+
+- Legacy format: `repo:OWNER/REPO:environment:azure-lab`
+- Immutable format: `repo:OWNER@OWNER-ID/REPO@REPO-ID:environment:azure-lab`
+
+Updated validation in [commit f28030b](https://github.com/Rafaleto3/azure-devops-automated-deployment/commit/f28030beffbb8f2a9c9dfb37f0f5dead3923602f) to accept either exact repository component, never a wildcard. In the live environment, use the exact presented subject without broadening the scope or issuing a client secret. Retry after applying and allowing federation propagation; the live bootstrap demo is responsive independently of this failure.
+
+## Monitoring verification
+
+The Azure Resource Manager response indicated `Succeeded`, a populated latest-ready revision, ingress external (intended public demo), `allowInsecure: false`, and max replicas 2. Terraform declares minimum replicas 0; the API returned null for minReplicas. Azure Monitor `Requests` Total recorded **7** in the one-minute interval beginning **2026-12-20T12:50:00Z**. This is live Azure Monitor telemetry, not yet proof of Log Analytics custom table ingestion or alert delivery.
