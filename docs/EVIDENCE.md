@@ -15,7 +15,8 @@ Do not commit tokens, subscription/tenant IDs, user object IDs, account names, r
 | Live HTTPS health and version | 2026-12-20 | HTTP 200, status ok and version bootstrap | PASS — both HTTP 200; root rendered in browser with status ok, platform container, release bootstrap | Private devops-bootstrap-smoke.log |
 | Live Azure Monitor request metric | 2026-12-20 | Non-zero HTTP request metrics | PASS — 7 requests in 12:50 UTC one-minute interval; provisioning Succeeded, latest ready revision present, insecure ingress false, maximum replicas 2 | Private devops-monitor-metrics.log |
 | First automated CD | 2026-12-20 | Successful OIDC exchange and deployment | FAIL — AADSTS700213, exact federated subject mismatch; app unchanged | [Deploy run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50627321105) |
-| Automated rollback | | As documented | Pending | |
+| Second automated CD | 2026-12-20 | OIDC, build/push, digest-based deployment, live health and version | PASS — 2m49s, HTTP 200 on both endpoints, new version and digest verified independently | [Deploy run 2](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629301990), private devops-automated-release-smoke.log |
+| Automated rollback | 2026-12-20 | Restore bootstrap digest and healthy version | RUNNING — workflow dispatched | [Rollback run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629744787) |
 | Cleanup | | Lab resources removed | Pending | |
 
 Add sanitized screenshots and short commands, record problems honestly, and include your troubleshooting decisions.
@@ -85,4 +86,20 @@ The Azure Resource Manager response indicated `Succeeded`, a populated latest-re
 
 ### Federation repair result
 
-The first repair plan also showed a possible removal of the app's default Consumption profile. Declared the app's `workload_profile_name = "Consumption"` in [commit 104c5eb](https://github.com/Rafaleto3/azure-devops-automated-deployment/commit/104c5eb8a41b3c2d1216ccf8ffd450d5b564b5e3) and re-planned. The revised plan contained exactly one in-place federated credential subject update. Terraform apply succeeded in 2 seconds: **0 added, 1 changed, 0 destroyed; exit 0**. Verified via a second manual [Deploy run 2](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629301990): npm tests and the azure/login step both passed. The subsequent image build and release steps are still in progress as of this observation. This proves the OIDC mismatch was corrected, not yet that the complete deployment passed.
+The first repair plan also showed a possible removal of the app's default Consumption profile. Declared the app's `workload_profile_name = "Consumption"` in [commit 104c5eb](https://github.com/Rafaleto3/azure-devops-automated-deployment/commit/104c5eb8a41b3c2d1216ccf8ffd450d5b564b5e3) and re-planned. The revised plan contained exactly one in-place federated credential subject update. Terraform apply succeeded in 2 seconds: **0 added, 1 changed, 0 destroyed; exit 0**. Verified via a second manual [Deploy run 2](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629301990): npm tests and the azure/login step both passed. The run subsequently completed successfully; see the next section for independent acceptance evidence.
+
+## Successful continuous deployment — run 2
+
+[Run 2](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629301990) completed successfully in **2m49s**: application tests, OIDC exchange, authenticated ACR push, digest resolution, Container App image update, and release smoke verification. Independent check at **2026-12-20 13:12:49 UTC**:
+
+```text
+GET /api/healthz -> {"status":"ok"} HTTP 200
+GET /api/version -> {"version":"104c5eb8a41b3c2d1216ccf8ffd450d5b564b5e3-50629301990-1","platform":"container"} HTTP 200
+ARM provisioning state: Succeeded
+Latest ready revision suffix: 0000001
+Image digest: sha256:7132153525e7a9354b0e25486d4fa12357944bb4d07b80d8a66ab92942e59768
+```
+
+Browser refresh independently showed the exact new release label and healthy state. This proves the app changed from the bootstrap tag to the new pipeline-produced image by digest, using secretless authentication. A trusted rollback to `bootstrap` was dispatched as [rollback run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629744787); result pending at dispatch.
+
+Added an immutable-subject and Consumption-profile regression test in [commit 6d699c7](https://github.com/Rafaleto3/azure-devops-automated-deployment/commit/6d699c739d780ffb3dbe7f269e7130522b274c33). [Terraform static validation run](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629548231) passed. Cloud Shell Log Analytics custom-table query initially stopped on a CLI extension installation prompt (timeout exit 124); this does not invalidate the independently verified Azure Monitor Requests metric and does not prove custom log ingestion.
