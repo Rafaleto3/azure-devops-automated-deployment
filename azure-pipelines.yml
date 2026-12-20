@@ -1,0 +1,16 @@
+# Alternative Azure DevOps CI (no Azure credentials or deployment in this pipeline)
+trigger:
+  branches:
+    include: [main]
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '22.x'
+  - bash: npm test
+    displayName: Run integration tests
+  - bash: python3 test/test_release.py -v
+    displayName: Verify simulated release and rollback
+  - bash: docker build -t demo-ci .
+    displayName: Build OCI container

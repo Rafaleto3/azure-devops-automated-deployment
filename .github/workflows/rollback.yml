@@ -1,0 +1,38 @@
+name: Roll back lab release
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Existing trusted release tag (bootstrap or commit-run-attempt)"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: azure-lab-release
+  cancel-in-progress: false
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: azure-lab
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      AZURE_RG: ${{ vars.AZURE_RG }}
+      CONTAINER_APP: ${{ vars.CONTAINER_APP }}
+      RELEASE: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - run: |
+          [[ "$RELEASE" =~ ^(bootstrap|[a-f0-9]{40}-[0-9]+-[0-9]+)$ ]]
+          az extension add --name containerapp --upgrade --only-show-errors
+          digest=$(az acr repository show --name "$ACR_NAME" --image "demo:$RELEASE" --query digest -o tsv)
+          bash scripts/release.sh "$ACR_NAME.azurecr.io/demo@$digest" "$RELEASE"

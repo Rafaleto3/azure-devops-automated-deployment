@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Migration Demo</title>
+<style>
+  *{box-sizing:border-box}body{background:#0a1929;color:#f3f8ff;font:16px system-ui,sans-serif;margin:0}
+  main{max-width:840px;margin:70px auto;padding:0 24px}header{border-bottom:1px solid #33516e;padding-bottom:24px}
+  h1{font-size:clamp(2rem,6vw,3.5rem);letter-spacing:-.04em;margin:0 0 12px}
+  p{color:#b5c8da;line-height:1.6}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:24px 0}
+  section{border:1px solid #33516e;border-radius:14px;padding:24px;background:#112940}
+  .label{font-size:.85rem;color:#a9c6e0;text-transform:uppercase;letter-spacing:.08em}
+  .value{font-size:1.25rem;font-weight:700;overflow-wrap:anywhere}button{background:#3ba4f5;color:#081b2b;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}
+  footer{color:#a9c6e0;font-size:.9rem}
+</style>
+</head>
+<body><main>
+<header><h1>Cloud Migration Demo</h1><p>One portable application running on Vercel or Azure Container Apps.</p></header>
+<div class="grid">
+<section><div class="label">Service health</div><p class="value" id="health">Checking…</p></section>
+<section><div class="label">Platform</div><p class="value" id="platform">Checking…</p></section>
+<section><div class="label">Release</div><p class="value" id="version">Checking…</p></section>
+</div><button id="refresh">Refresh status</button>
+<p id="error" role="status"></p><footer>Portfolio demonstration • no customer data</footer>
+</main><script>
+async function refresh(){try{
+  let [h,v]=await Promise.all([fetch('/api/healthz',{cache:'no-store'}),fetch('/api/version',{cache:'no-store'})]);
+  if(!h.ok||!v.ok)throw Error('Unavailable');
+  let health=await h.json(),version=await v.json();
+  document.querySelector('#health').textContent=health.status;
+  document.querySelector('#platform').textContent=version.platform;
+  document.querySelector('#version').textContent=version.version;
+  document.querySelector('#error').textContent='';
+}catch(e){document.querySelector('#health').textContent='Unavailable';document.querySelector('#platform').textContent='Unknown';document.querySelector('#version').textContent='Unknown';document.querySelector('#error').textContent='Could not retrieve status. Try again.'}}
+document.querySelector('#refresh').addEventListener('click',refresh);refresh();
+</script></body></html>

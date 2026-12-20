@@ -1,0 +1,8 @@
+subscription_id  = "00000000-0000-0000-0000-000000000000"
+tenant_id        = "00000000-0000-0000-0000-000000000000"
+location         = "eastus"
+suffix           = "change123"
+confirm_lab_only = false
+github_repository = "YOUR-OWNER/azure-devops-automated-deployment"
+deploy_app = false
+initial_image_tag = "bootstrap"
