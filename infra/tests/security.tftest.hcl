@@ -37,3 +37,19 @@ run "application_plan" {
     error_message = "Consumption app should scale to zero."
   }
 }
+
+run "immutable_oidc_subject" {
+  command = plan
+  variables {
+    github_repository = "example-owner@123456/example-repo@987654"
+    deploy_app        = true
+  }
+  assert {
+    condition     = azurerm_federated_identity_credential.github.subject == "repo:example-owner@123456/example-repo@987654:environment:azure-lab"
+    error_message = "An immutable subject must preserve both numeric IDs and the exact environment."
+  }
+  assert {
+    condition     = azurerm_container_app.lab[0].workload_profile_name == "Consumption"
+    error_message = "The lab must retain the Consumption workload profile."
+  }
+}
