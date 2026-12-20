@@ -95,7 +95,7 @@ resource "azurerm_container_app" "lab" {
   resource_group_name          = azurerm_resource_group.lab.name
   container_app_environment_id = azurerm_container_app_environment.lab.id
   revision_mode                = "Single"
-  workload_profile_name       = "Consumption"
+  workload_profile_name        = "Consumption"
   tags                         = local.tags
   depends_on                   = [azurerm_role_assignment.runtime_pull]
 
