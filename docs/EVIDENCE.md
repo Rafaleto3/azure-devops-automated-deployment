@@ -33,10 +33,18 @@ The separate `az acr repository show` check timed out while obtaining an AAD tok
 
 ## Incident 03: Azure-managed default workload profile
 
-The first application plan showed **2 add, 1 change, 0 destroy**, with an unexpected removal of the cloud-populated Consumption workload profile. Stopped before applying. Explicitly declared the default Consumption profile in Terraform, without dedicated node counts, in [commit c76ce4b](https://github.com/Rafaleto3/azure-devops-automated-deployment/commit/c76ce4bd687b4445764c0da1d5fe8ab115f58349). Validated the revised configuration in Cloud Shell and regenerated a plan. Review before apply; never apply a plan with unintended drift simply because it has no deletes.
+The first application plan showed **2 add, 1 change, 0 destroy**, with an unexpected removal of the cloud-populated Consumption workload profile. Stopped before applying. Explicitly declared the default Consumption profile in Terraform, without dedicated node counts, in [commit c76ce4b](https://github.com/Rafaleto3/azure-devops-automated-deployment/commit/c76ce4bd687b4445764c0da1d5fe8ab115f58349). Validated the revised configuration in Cloud Shell and regenerated a plan: **2 add, 0 change, 0 destroy**. A JSON allowlist checked exactly the intended Container App and app-scoped Contributor assignment before apply. The profile correction also passed [Terraform CI](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50626907600). Review before apply; never apply a plan with unintended drift simply because it has no deletes.
 
 ## CI verification
 
 - [Application CI run 7](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50626446441): succeeded (30 seconds).
 - [Terraform static validation run 7](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50626446458): succeeded (17 seconds).
 - Manual CD and rollback are separate acceptance tests, not yet claimed successful.
+
+## Interview walkthrough — explain what was done
+
+1. **Problem and architecture:** Demonstrate moving a portable Node.js application to Azure Container Apps without modifying any production website. ACR stores immutable image digests. The runtime uses a separate user-assigned identity with AcrPull; GitHub Actions uses environment-bound OIDC federation, ACR-scoped AcrPush/Reader and app-scoped Contributor rather than a long-lived client secret.
+2. **Infrastructure as code:** Bootstrap the registry, identities, monitoring and environment before the image exists. Review a saved Terraform plan; build and push the known-good bootstrap image, then plan/apply the app and its deployment role. Terraform manages the infrastructure; the release workflow manages only container image revisions.
+3. **Troubleshooting:** A build-context path mismatch caused the first ACR build failure; correct the working directory and verify the push/digest. A token audience timeout prevented a separate Cloud Shell registry query; keep admin authentication disabled. An Azure-generated default profile appeared as drift; declare the existing Consumption profile explicitly and regenerate the plan, checking for no unintended modifications.
+4. **Acceptance criteria:** Verify HTTPS, the home page, health and version endpoints; establish a known-good release. Trigger CD by manual dispatch from main, inspect job logs, verify the expected version from the actual endpoint, and test rollback to the trusted bootstrap digest. Do not claim a successful step before observations are recorded.
+5. **Cost and production tradeoffs:** Basic ACR, min replicas 0, max 2, 0.25 vCPU and 0.5 GiB memory, capped log ingestion. This is a portfolio lab rather than a production SLA. Production would need budget alerts, stronger environment approval, private networking where justified, vulnerability scanning, traffic/availability design, and reliable monitoring alerts. Azure costs are not guaranteed by a Terraform plan.
