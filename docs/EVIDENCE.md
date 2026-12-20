@@ -16,14 +16,16 @@ Do not commit tokens, subscription/tenant IDs, user object IDs, account names, r
 | Live Azure Monitor request metric | 2026-12-20 | Non-zero HTTP request metrics | PASS — 7 requests in 12:50 UTC one-minute interval; provisioning Succeeded, latest ready revision present, insecure ingress false, maximum replicas 2 | Private devops-monitor-metrics.log |
 | First automated CD | 2026-12-20 | Successful OIDC exchange and deployment | FAIL — AADSTS700213, exact federated subject mismatch; app unchanged | [Deploy run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50627321105) |
 | Second automated CD | 2026-12-20 | OIDC, build/push, digest-based deployment, live health and version | PASS — 2m49s, HTTP 200 on both endpoints, new version and digest verified independently | [Deploy run 2](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629301990), private devops-automated-release-smoke.log |
-| Automated rollback | 2026-12-20 | Restore bootstrap digest and healthy version | RUNNING — workflow dispatched | [Rollback run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629744787) |
-| Cleanup | | Lab resources removed | Pending | |
+| Manually dispatched automated rollback | 2026-12-20 | Restore bootstrap digest and healthy version | PASS — 1m42s, HTTP 200, original digest restored | [Rollback run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629744787) |
+| Log Analytics query | 2026-12-20 | Retrieve app log records | BLOCKED — CLI extension prompt and REST query timed out; ingestion not verified | Private query logs |
+| Final Terraform drift check | 2026-12-20 | Successful refreshed plan | BLOCKED — Cloud Shell Graph token acquisition timed out, exit 1; no changes applied | Private devops-final-drift-check.log |
+| Cleanup / retention | 2026-12-20 | Keep small authorized demo running | Retained intentionally; no cleanup applied | Azure lab resource group |
 
-Add sanitized screenshots and short commands, record problems honestly, and include your troubleshooting decisions.
+Evidence consists of actual pipeline run history, independent Azure and HTTP observations, sanitized command output and private terminal logs. It is not a continuous screen recording.
 
 ## Bootstrap review (2026-12-20)
 
-The authenticated Terraform bootstrap plan used the isolated lab resource group, not the production website or its Vercel deployment. The reviewed 10 planned creations are the resource group, Container Apps environment, Basic ACR, Log Analytics workspace, two user-assigned managed identities, one GitHub OIDC federated identity credential, and three scoped ACR roles (Reader, AcrPush, AcrPull). `deploy_app=false`: the Container App will be created only after the demo image is successfully built and pushed. State and the saved plan are retained privately in Cloud Shell. Budget target: USD $40/month shared across the labs. Basic ACR plus a scale-to-zero consumption app and capped log ingestion are selected; actual monthly costs have not been verified. Bootstrap provisioning succeeded: ten resources created, no changes or deletions; Container Apps environment completed in 1m46s. This does not yet prove the app runs.
+The authenticated Terraform bootstrap plan used the isolated lab resource group, not the production website or its Vercel deployment. The reviewed 10 planned creations are the resource group, Container Apps environment, Basic ACR, Log Analytics workspace, two user-assigned managed identities, one GitHub OIDC federated identity credential, and three scoped ACR roles (Reader, AcrPush, AcrPull). `deploy_app=false`: the Container App will be created only after the demo image is successfully built and pushed. State and the saved plan are retained privately in Cloud Shell. Budget target: USD $40/month shared across the labs. Basic ACR plus a scale-to-zero consumption app and capped log ingestion are selected; actual monthly costs have not been verified. Bootstrap provisioning succeeded: ten resources created, no changes or deletions; Container Apps environment completed in 1m46s. The app was deployed and independently tested in the subsequent phase below.
 
 ## Incident 01: ACR build context path (2026-12-20)
 
@@ -42,7 +44,7 @@ The first application plan showed **2 add, 1 change, 0 destroy**, with an unexpe
 
 - [Application CI run 7](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50626446441): succeeded (30 seconds).
 - [Terraform static validation run 7](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50626446458): succeeded (17 seconds).
-- Manual CD and rollback are separate acceptance tests, not yet claimed successful.
+- Manual CD and rollback are separate acceptance tests; both ultimately succeeded (see detailed observations below).
 
 ## Interview walkthrough — explain what was done
 
@@ -100,6 +102,33 @@ Latest ready revision suffix: 0000001
 Image digest: sha256:7132153525e7a9354b0e25486d4fa12357944bb4d07b80d8a66ab92942e59768
 ```
 
-Browser refresh independently showed the exact new release label and healthy state. This proves the app changed from the bootstrap tag to the new pipeline-produced image by digest, using secretless authentication. A trusted rollback to `bootstrap` was dispatched as [rollback run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629744787); result pending at dispatch.
+Browser refresh independently showed the exact new release label and healthy state. This proves the app changed from the bootstrap tag to the new pipeline-produced image by digest, using secretless authentication. A trusted rollback to `bootstrap` was dispatched as [rollback run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629744787); the run subsequently succeeded (see below).
 
 Added an immutable-subject and Consumption-profile regression test in [commit 6d699c7](https://github.com/Rafaleto3/azure-devops-automated-deployment/commit/6d699c739d780ffb3dbe7f269e7130522b274c33). [Terraform static validation run](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629548231) passed. Cloud Shell Log Analytics custom-table query initially stopped on a CLI extension installation prompt (timeout exit 124); this does not invalidate the independently verified Azure Monitor Requests metric and does not prove custom log ingestion.
+
+
+## Successful rollback — run 1
+
+[Rollback run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629744787) completed successfully in **1m42s**. It resolved the trusted bootstrap tag to its digest, updated the app to that immutable image and verified the health and version. Independent Cloud Shell evidence at **2026-12-20 13:15:58 UTC**:
+
+```text
+GET /api/healthz -> {"status":"ok"} HTTP 200
+GET /api/version -> {"version":"bootstrap","platform":"container"} HTTP 200
+ARM provisioning state: Succeeded
+Latest ready revision suffix: 0000002
+Image digest: sha256:f974fc620f4af61c089db6377a783817b06002202e26f75a3e212f57cc96e2b4
+```
+
+The digest matches the recorded original successful ACR build. The public demo also rendered bootstrap and healthy status in the browser. This is a **manually triggered automated rollback** to a known-good release, not a live test of the deployment workflow's automatic rollback-on-failure branch. The public demo is deliberately left at the restored bootstrap version.
+
+## Remaining verification and cost controls
+
+- Log Analytics: a direct query using the documented REST endpoint also timed out (exit 124); no claim of ingestion, KQL results or alert delivery. Azure Monitor live Requests metric is independently confirmed. No additional permission or credential changes were made for this query.
+- Final drift check: attempted `terraform plan -input=false -no-color -detailed-exitcode` after successful rollback. Cloud Shell could not acquire a Microsoft Graph token (portal token timeout, exit 1). No plan was successfully generated and no further apply was attempted. Reauthenticate in the lab context before refreshing the plan. Do not confuse a blocked refreshed plan with confirmed infrastructure drift or with app failure. Live endpoint and resource provisioning checks had already succeeded independently.
+- Vercel: portable Vercel-compatible source is provided; no fresh Vercel preview deployment or platform parity test was performed, and no live Corvynt website, domain or DNS was modified. Azure deployment is proven, but this is not evidence of a completed migration from a live Vercel service.
+- Actual CI/CD ran on GitHub Actions; Azure Pipelines YAML is an alternative example, not a tested Azure DevOps Services pipeline.
+- ACR Basic and the public Consumption demo remain running under the agreed shared lab cost target; scale-to-zero configuration and a 0.1 GB/day log cap reduce exposure, but are not spending caps. Review Cost Management actuals/budgets before adding more workloads. Private state and detailed logs are retained only in the authenticated Cloud Shell workspace.
+
+### Interview practice: evidence-based explanation
+
+Explain the difference between the control plane (Terraform declares infrastructure; ARM provides provisioning state), data plane (ACR stores images, the runtime pulls them), and release pipeline (GitHub Actions tests, authenticates with OIDC, pushes and deploys an image digest). Show the failed OIDC run alongside the repaired successful run. Explain why exact federated subjects, separate identities, narrow scoped roles, health/version tests and a trusted rollback image matter. Demonstrate the live demo and both revisions' captured version/digest evidence. Discuss the unresolved log-query and refreshed-plan authentication limitations honestly; distinguish verified features from planned enhancements. This is a guided portfolio lab, not a commercial production engagement.
