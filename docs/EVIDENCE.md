@@ -10,7 +10,7 @@ Do not commit tokens, subscription/tenant IDs, user object IDs, account names, r
 | Bootstrap apply | 2026-12-20 | Successful | PASS — 10 added, 0 changed, 0 destroyed, exit 0 | Private devops-bootstrap-apply.log |
 | Registry security configuration | 2026-12-20 | Basic ACR, admin disabled, managed identity auth supported | PASS — Basic; Succeeded; admin false; ARM token authentication enabled; registry RBAC mode LegacyRegistryPermissions | Private devops-bootstrap-verification.log |
 | GitHub deployment environment | 2026-12-20 | Scope to `azure-lab`, main branch only | PASS — 1 branch, 0 tags; 3 encrypted identity identifiers and 3 scoped app variables configured | GitHub Settings > Environments |
-| Initial image build | 2026-12-20 | Build known-good bootstrap | FAIL — Unable to find Dockerfile (exit 1); corrected working directory and build succeeded, registry push pending | Private devops-acr-bootstrap-build.log and retry log |
+| Initial image build | 2026-12-20 | Build known-good bootstrap | FAIL — Unable to find Dockerfile (exit 1); corrected working directory, build and push succeeded (exit 0) | Private devops-acr-bootstrap-build.log and retry log |
 | Container App deployment | | Successful | PENDING | |
 | Security checks | | As documented | Pending | |
 | Failure/recovery test | | As documented | Pending | |
@@ -24,4 +24,19 @@ The authenticated Terraform bootstrap plan used the isolated lab resource group,
 
 ## Incident 01: ACR build context path (2026-12-20)
 
-The ACR build initially exited 1 with `ERROR: Unable to find 'Dockerfile'.` The app files had been copied to a temporary directory to exclude Terraform state, private logs and Git history, but the CLI was invoked from the parent working directory with `-f Dockerfile` and a different context path. Verified `Dockerfile` existed in the temporary context, changed working directory into the context and ran `az acr build --registry <lab-registry> --image demo:bootstrap --build-arg APP_VERSION=bootstrap -f Dockerfile .`. The corrected build executed all 11 Dockerfile stages and tagged `demo:bootstrap`; push completion was pending when observed. No secrets or state were included in the image context. This demonstrates the distinction between cloud resource provisioning and container build tooling failures.
+The ACR build initially exited 1 with `ERROR: Unable to find 'Dockerfile'.` The app files had been copied to a temporary directory to exclude Terraform state, private logs and Git history, but the CLI was invoked from the parent working directory with `-f Dockerfile` and a different context path. Verified `Dockerfile` existed in the temporary context, changed working directory into the context and ran `az acr build --registry <lab-registry> --image demo:bootstrap --build-arg APP_VERSION=bootstrap -f Dockerfile .`. The corrected build executed all 11 Dockerfile stages and tagged `demo:bootstrap`; push completed successfully (ACR task `ca1`, 39s, exit 0). The recorded manifest digest was `sha256:f974fc620f4af61c089db6377a783817b06002202e26f75a3e212f57cc96e2b4`. No secrets or state were included in the image context. This demonstrates the distinction between cloud resource provisioning and container build tooling failures.
+
+
+## Incident 02: Cloud Shell data-plane authentication
+
+The separate `az acr repository show` check timed out while obtaining an AAD token for the registry data plane and fell back to a username prompt. Admin authentication was disabled as designed; the prompt was cancelled, rather than enabling registry admin credentials or sharing a password. The successful ACR task push and digest provide evidence of publication; the actual runtime image pull is a separate acceptance test. This is not evidence that the image push failed.
+
+## Incident 03: Azure-managed default workload profile
+
+The first application plan showed **2 add, 1 change, 0 destroy**, with an unexpected removal of the cloud-populated Consumption workload profile. Stopped before applying. Explicitly declared the default Consumption profile in Terraform, without dedicated node counts, in [commit c76ce4b](https://github.com/Rafaleto3/azure-devops-automated-deployment/commit/c76ce4bd687b4445764c0da1d5fe8ab115f58349). Validated the revised configuration in Cloud Shell and regenerated a plan. Review before apply; never apply a plan with unintended drift simply because it has no deletes.
+
+## CI verification
+
+- [Application CI run 7](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50626446441): succeeded (30 seconds).
+- [Terraform static validation run 7](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50626446458): succeeded (17 seconds).
+- Manual CD and rollback are separate acceptance tests, not yet claimed successful.
