@@ -5,6 +5,8 @@ A self-contained, original portable status application for Azure DevOps and Clou
 
 [Architecture](docs/ARCHITECTURE.md) | [Common deployment/cleanup](docs/DEPLOYMENT.md) | [Evidence log](docs/EVIDENCE.md)
 
+**Recruiter demo:** [48-second evidence walkthrough and source links](docs/DEMONSTRATION.md).
+
 ## Local application and CI
 Node 22+, Docker, Terraform and Azure CLI required for their respective stages. Run `npm test` and `python3 test/test_release.py -v`, then `npm start`; open http://localhost:8080. Optional: `docker build -t demo . && docker run --rm -p 8080:8080 demo`.
 The GitHub CI and alternative Azure Pipelines YAML run tests and build an OCI image without cloud credentials.
