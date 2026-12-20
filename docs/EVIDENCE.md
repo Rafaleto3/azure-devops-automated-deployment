@@ -11,8 +11,8 @@ Do not commit tokens, subscription/tenant IDs, user object IDs, account names, r
 | Registry security configuration | 2026-12-20 | Basic ACR, admin disabled, managed identity auth supported | PASS — Basic; Succeeded; admin false; ARM token authentication enabled; registry RBAC mode LegacyRegistryPermissions | Private devops-bootstrap-verification.log |
 | GitHub deployment environment | 2026-12-20 | Scope to `azure-lab`, main branch only | PASS — 1 branch, 0 tags; 3 encrypted identity identifiers and 3 scoped app variables configured | GitHub Settings > Environments |
 | Initial image build | 2026-12-20 | Build known-good bootstrap | FAIL — Unable to find Dockerfile (exit 1); corrected working directory, build and push succeeded (exit 0) | Private devops-acr-bootstrap-build.log and retry log |
-| Container App deployment | | Successful | PENDING | |
-| Security checks | | As documented | Pending | |
+| Container App deployment | 2026-12-20 | Successful | PASS — 2 added, 0 changed, 0 destroyed, exit 0 | Private devops-app-apply.log |
+| Live HTTPS health and version | 2026-12-20 | HTTP 200, status ok and version bootstrap | PASS — both HTTP 200; root rendered in browser with status ok, platform container, release bootstrap | Private devops-bootstrap-smoke.log |
 | Failure/recovery test | | As documented | Pending | |
 | Cleanup | | Lab resources removed | Pending | |
 
@@ -48,3 +48,22 @@ The first application plan showed **2 add, 1 change, 0 destroy**, with an unexpe
 3. **Troubleshooting:** A build-context path mismatch caused the first ACR build failure; correct the working directory and verify the push/digest. A token audience timeout prevented a separate Cloud Shell registry query; keep admin authentication disabled. An Azure-generated default profile appeared as drift; declare the existing Consumption profile explicitly and regenerate the plan, checking for no unintended modifications.
 4. **Acceptance criteria:** Verify HTTPS, the home page, health and version endpoints; establish a known-good release. Trigger CD by manual dispatch from main, inspect job logs, verify the expected version from the actual endpoint, and test rollback to the trusted bootstrap digest. Do not claim a successful step before observations are recorded.
 5. **Cost and production tradeoffs:** Basic ACR, min replicas 0, max 2, 0.25 vCPU and 0.5 GiB memory, capped log ingestion. This is a portfolio lab rather than a production SLA. Production would need budget alerts, stronger environment approval, private networking where justified, vulnerability scanning, traffic/availability design, and reliable monitoring alerts. Azure costs are not guaranteed by a Terraform plan.
+
+## Azure application deployment — verified
+
+After the reviewed revised plan, Terraform created the Container App (20s) and its app-scoped GitHub role (31s). Final output: **2 added, 0 changed, 0 destroyed; exit 0**. Combined with the bootstrap phase, 12 creations (including RBAC and federation objects) were applied. The app successfully pulled and served the private registry image using the runtime identity, without enabling ACR admin credentials.
+
+**Live demo:** [Cloud Migration Demo](https://app-azdevops-rr261220.happyfield-046f14c6.eastus.azurecontainerapps.io/)
+
+Observed in a freshly opened browser: service health **ok**, platform **container**, release **bootstrap**. Direct HTTPS smoke tests returned:
+
+```text
+GET /api/healthz
+{"status":"ok"}
+HTTP 200
+GET /api/version
+{"version":"bootstrap","platform":"container"}
+HTTP 200
+```
+
+The first manual GitHub release [run 1](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50627321105) was requested from main after verification of the known-good baseline. Its conclusion must be checked separately.
