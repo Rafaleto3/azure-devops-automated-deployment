@@ -1,7 +1,7 @@
 # Azure DevOps Automated Deployment — Vercel to Azure
 A self-contained, original portable status application for Azure DevOps and Cloud Automation Engineer roles. The same two API contracts run as Vercel functions or on a non-root Node.js container. The app displays platform, health and release. It is a demo migration, not a change to the live Corvynt website.
 
-**Status:** source implementation; local tests are recorded in docs/LOCAL_VALIDATION.md. Live Vercel/Azure deployment and rollback evidence must be collected by you.
+**Status:** Azure bootstrap infrastructure deployed successfully (10 resources, zero changes/destructions). Basic ACR registry, scoped managed identities, GitHub environment, and Log Analytics are live; the initial app image build completed after a build-context path correction; registry push and app deployment are pending. [Live evidence and troubleshooting](docs/EVIDENCE.md). Vercel baseline and rollback are not yet verified.
 
 [Architecture](docs/ARCHITECTURE.md) | [Common deployment/cleanup](docs/DEPLOYMENT.md) | [Evidence log](docs/EVIDENCE.md)
 
