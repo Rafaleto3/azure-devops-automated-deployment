@@ -1,7 +1,7 @@
 # Azure DevOps Automated Deployment — Vercel to Azure
 A self-contained, original portable status application for Azure DevOps and Cloud Automation Engineer roles. The same two API contracts run as Vercel functions or on a non-root Node.js container. The app displays platform, health and release. It is a demo migration, not a change to the live Corvynt website.
 
-**Status:** Azure bootstrap infrastructure deployed successfully (10 resources, zero changes/destructions). Basic ACR registry, scoped managed identities, GitHub environment, and Log Analytics are live; the initial app image build completed after a build-context path correction; registry push and app deployment are pending. [Live evidence and troubleshooting](docs/EVIDENCE.md). Vercel baseline and rollback are not yet verified.
+**Status:** Azure lab infrastructure and Container App deployed successfully (12 creations total across both phases, zero changes/destructions). Bootstrap image built and pushed, live HTTPS health and version checks passed. GitHub Actions continuous integration passed; manually dispatched deployment is in progress. [Live demo](https://app-azdevops-rr261220.happyfield-046f14c6.eastus.azurecontainerapps.io/) | [Live evidence and troubleshooting](docs/EVIDENCE.md). Vercel baseline, CD release, rollback and monitoring ingestion are not yet verified.
 
 [Architecture](docs/ARCHITECTURE.md) | [Common deployment/cleanup](docs/DEPLOYMENT.md) | [Evidence log](docs/EVIDENCE.md)
 
@@ -18,7 +18,10 @@ Import this repository into a new disposable Vercel project (Other framework; st
 3. From the repository root, after Terraform phase 1 succeeds:
    ```bash
    ACR=$(terraform -chdir=infra output -raw acr_name)
-   az acr build --registry "$ACR" --image demo:bootstrap --build-arg APP_VERSION=bootstrap .
+   CTX=$(mktemp -d)
+   cp Dockerfile package.json server.js "$CTX/"
+   cp -R src public "$CTX/"
+   (cd "$CTX" && az acr build --registry "$ACR" --image demo:bootstrap --build-arg APP_VERSION=bootstrap -f Dockerfile .)
    ```
    ACR Tasks builds can incur charges or require extra permissions. Alternatively `az acr login -n "$ACR"` then build/push with Docker and APP_VERSION=bootstrap. The bootstrap tag is a known-good baseline; never overwrite it. Allow role assignments to propagate.
 4. Set deploy_app=true in infra/terraform.tfvars, re-plan and apply. Verify the app URL and both API routes. If registry auth is rejected, confirm scoped AcrPull and allow propagation before retrying. Azure Container Apps uses a user-assigned runtime identity for private registry pulls.
