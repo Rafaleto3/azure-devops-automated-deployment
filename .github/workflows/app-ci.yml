@@ -19,4 +19,5 @@ jobs:
       - run: |
           docker run -d --rm --name demo-ci -p 127.0.0.1:8080:8080 demo-ci
           trap 'docker stop demo-ci >/dev/null || true' EXIT
-          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/api/healthz | jq -e '.status == "ok"'
+          curl --retry 20 --retry-all-errors --retry-delay 1 --connect-timeout 2 --max-time 5 -fsS http://127.0.0.1:8080/api/healthz -o /tmp/demo-health.json || { docker logs demo-ci; exit 1; }
+          jq -e '.status == "ok"' /tmp/demo-health.json
