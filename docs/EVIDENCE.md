@@ -82,3 +82,7 @@ Updated validation in [commit f28030b](https://github.com/Rafaleto3/azure-devops
 ## Monitoring verification
 
 The Azure Resource Manager response indicated `Succeeded`, a populated latest-ready revision, ingress external (intended public demo), `allowInsecure: false`, and max replicas 2. Terraform declares minimum replicas 0; the API returned null for minReplicas. Azure Monitor `Requests` Total recorded **7** in the one-minute interval beginning **2026-12-20T12:50:00Z**. This is live Azure Monitor telemetry, not yet proof of Log Analytics custom table ingestion or alert delivery.
+
+### Federation repair result
+
+The first repair plan also showed a possible removal of the app's default Consumption profile. Declared the app's `workload_profile_name = "Consumption"` in [commit 104c5eb](https://github.com/Rafaleto3/azure-devops-automated-deployment/commit/104c5eb8a41b3c2d1216ccf8ffd450d5b564b5e3) and re-planned. The revised plan contained exactly one in-place federated credential subject update. Terraform apply succeeded in 2 seconds: **0 added, 1 changed, 0 destroyed; exit 0**. Verified via a second manual [Deploy run 2](https://github.com/Rafaleto3/azure-devops-automated-deployment/actions/runs/50629301990): npm tests and the azure/login step both passed. The subsequent image build and release steps are still in progress as of this observation. This proves the OIDC mismatch was corrected, not yet that the complete deployment passed.
