@@ -38,6 +38,12 @@ resource "azurerm_container_app_environment" "lab" {
   location                   = var.location
   log_analytics_workspace_id = azurerm_log_analytics_workspace.lab.id
   tags                       = local.tags
+
+  # Azure provisions this default profile; declare it to avoid plan drift.
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
 }
 
 resource "azurerm_user_assigned_identity" "runtime" {
